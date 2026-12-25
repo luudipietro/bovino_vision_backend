@@ -92,6 +92,9 @@ internal sealed class ColaInferenciaEnMemoria(CapturasEnMemoria capturas) : ICol
     public Task<TrabajoInferencia?> ReclamarAsync(DateTimeOffset ahora, TimeSpan arrendamiento, int maximoIntentos, CancellationToken cancelacion) =>
         throw new NotSupportedException();
 
+    public Task<DateTimeOffset?> ProximoVencimientoAsync(DateTimeOffset ahora, CancellationToken cancelacion) =>
+        throw new NotSupportedException();
+
     public Task<Guid?> ResolverHistorialAsync(Guid idAnimal, DateTimeOffset fecha, CancellationToken cancelacion) =>
         throw new NotSupportedException();
 

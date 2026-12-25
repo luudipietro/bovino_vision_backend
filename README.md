@@ -113,12 +113,13 @@ dotnet run --project src/BovinoVision.Api
 | `Almacenamiento__S3__Bucket` | Vacío: imágenes en disco local (`DirectorioImagenes`). Con valor, se guardan en ese bucket S3 compatible (Neon Object Storage) y todas las instancias de la API ven las mismas fotos |
 | `Almacenamiento__S3__UrlServicio`, `__Region`, `__IdClaveAcceso`, `__ClaveSecreta` | Obligatorios si hay `Bucket`. En Neon salen de `neon env pull -s object-storage` (`AWS_ENDPOINT_URL_S3`, `AWS_REGION`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`); guardarlos en User Secrets o en el entorno. Paso a paso: [Imágenes en Neon Object Storage](docs/neon-desarrollo-local.md#imágenes-en-neon-object-storage) |
 | `SesionesCaptura__FinalizarInactivasEnSegundoPlano` | `true`; finaliza las sesiones de captura que el cliente no cerró (pestaña cerrada, red caída). La fecha de fin es su última captura, o el inicio si no tiene |
-| `SesionesCaptura__HorasInactividad` / `SesionesCaptura__IntervaloMinutos` | `6` horas sin capturas para dar una sesión por abandonada / revisión cada `15` minutos |
+| `SesionesCaptura__HorasInactividad` / `SesionesCaptura__IntervaloMinutos` | `6` horas sin capturas para dar una sesión por abandonada / revisión al arrancar y cada `360` minutos. Una sesión abandonada puede figurar en curso hasta la suma de ambos plazos |
 | `Inferencia__ProcesarEnSegundoPlano` | `true`; con `false` las solicitudes quedan en cola sin este consumidor |
 | `Inferencia__MaximoIntentos` | `3` |
 | `Inferencia__DemoraReintentoSegundos` | `30` |
 | `Inferencia__ArrendamientoSegundos` | `120` (también limita la espera del estimador) |
-| `Inferencia__IntervaloSegundos` | `1` (consulta del consumidor, no instrucción de polling del cliente) |
+| `Inferencia__IntervaloSegundos` | `1`; espera mínima antes de volver a mirar la cola si hay trabajo pendiente o falló la consulta (los errores seguidos la duplican hasta 1 minuto). No es una instrucción de polling del cliente |
+| `Inferencia__IntervaloRespaldoMinutos` | `60` (máximo `10080`); revisión con la cola vacía. Al encolar, el consumidor del mismo proceso despierta enseguida; lo que encola otra instancia sobre la misma base puede esperar hasta esta revisión |
 | `Estimador__UrlBase` | Vacía: estimador simulado. Con valor (por ejemplo `http://localhost:8001`), usa el servicio de estimación |
 | `Estimador__Token` | Sin valor; obligatorio si hay `UrlBase`. Es el `TOKEN_SERVICIO` del estimador: guardarlo en User Secrets o en el entorno |
 | `Estimador__IntervaloConsultaMilisegundos` | `1000`; espera entre consultas del estado de un trabajo |

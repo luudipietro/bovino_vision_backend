@@ -11,7 +11,8 @@ public sealed class OpcionesSesionesCaptura
     /// <summary>Horas sin capturas tras las cuales una sesión abierta se da por abandonada.</summary>
     public int HorasInactividad { get; set; } = 6;
 
-    public int IntervaloMinutos { get; set; } = 15;
+    /// <summary>Minutos entre revisiones, además de la del arranque. Cada una despierta a la base si estaba suspendida.</summary>
+    public int IntervaloMinutos { get; set; } = 360;
 }
 
 /// <summary>

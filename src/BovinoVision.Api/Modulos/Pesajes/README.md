@@ -32,9 +32,12 @@ Sección `Inferencia` de configuración (variables de entorno con `__`, por ejem
 | `MaximoIntentos` | `3` | Límite de reclamos, incluidos los recuperados tras vencer un arrendamiento. |
 | `DemoraReintentoSegundos` | `30` | Espera tras indisponibilidad o timeout del estimador. |
 | `ArrendamientoSegundos` | `120` | Vigencia del reclamo y timeout de inferencia. |
-| `IntervaloSegundos` | `1` | Intervalo de consulta de la cola. |
+| `IntervaloSegundos` | `1` | Espera mínima antes de volver a mirar la cola si hay trabajo pendiente o falló la consulta. |
+| `IntervaloRespaldoMinutos` | `60` | Revisión con la cola vacía (máximo `10080`). |
 
 Los límites e intervalos deben ser positivos. Sin `Estimador:UrlBase` se usa el adaptador simulado (400 kg, `version_modelo: simulado-v1`); con ella, `EstimadorPesoHttp` consume el servicio de estimación (ver [Estimador de peso](../../../../README.md#estimador-de-peso)). Solo un peso confiable crea el evento. Los resultados inválidos o no confiables fallan sin reintento; los errores de transporte, los timeouts y las fallas que el servicio marca como reintentables se reintentan hasta el límite.
+
+El consumidor no sondea la cola vacía, para que una base como Neon pueda suspenderse. Drena lo pendiente al arrancar y después espera lo primero que ocurra: el aviso de `POST /pesajes` tras confirmar la transacción, el próximo reintento o vencimiento de arrendamiento, o la revisión de respaldo. El aviso es interno del proceso: con varias instancias sobre la misma base, lo que encola una sin consumidor activo se procesa recién en la revisión de respaldo de otra.
 
 ## Persistencia y arranque
 

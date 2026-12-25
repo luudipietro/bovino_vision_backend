@@ -214,6 +214,54 @@ public class PesajesApiTests(FabricaApi fabrica) : PruebaDeCapturas(fabrica)
         Assert.Equal(0, _alertas.Llamadas);
     }
 
+    private async Task<T> ConColaAsync<T>(Func<IColaInferencia, Task<T>> accion)
+    {
+        await using var alcance = FabricaCapturas.Services.CreateAsyncScope();
+        return await accion(alcance.ServiceProvider.GetRequiredService<IColaInferencia>());
+    }
+
+    [Fact]
+    public async Task El_proximo_vencimiento_sigue_al_estado_de_la_cola()
+    {
+        Task<DateTimeOffset?> ProximoAsync() => ConColaAsync(c => c.ProximoVencimientoAsync(_reloj.Ahora, Cancelacion));
+
+        var captura = await CrearCapturaAsync();
+        Assert.Null(await ProximoAsync());
+
+        using var solicitud = await ClienteCapturas.PostAsJsonAsync("/pesajes", new { id_captura = captura.Id }, Cancelacion);
+        Assert.Equal(_reloj.Ahora, await ProximoAsync());
+
+        _estimador.Indisponible = true;
+        Assert.True(await ProcesarAsync());
+        Assert.Equal(_reloj.Ahora.AddSeconds(30), await ProximoAsync());
+
+        _reloj.Ahora = _reloj.Ahora.AddSeconds(30);
+        Assert.NotNull(await ConColaAsync(c => c.ReclamarAsync(_reloj.Ahora, TimeSpan.FromSeconds(120), 3, Cancelacion)));
+        Assert.Equal(_reloj.Ahora.AddSeconds(120), await ProximoAsync());
+
+        _estimador.Indisponible = false;
+        _reloj.Ahora = _reloj.Ahora.AddSeconds(120);
+        Assert.True(await ProcesarAsync());
+        Assert.Null(await ProximoAsync());
+    }
+
+    [Fact]
+    public async Task Un_reclamo_agotado_no_frena_a_la_captura_siguiente()
+    {
+        var agotada = await CrearCapturaAsync();
+        using var primera = await ClienteCapturas.PostAsJsonAsync("/pesajes", new { id_captura = agotada.Id }, Cancelacion);
+        Assert.NotNull(await ConColaAsync(c => c.ReclamarAsync(_reloj.Ahora, TimeSpan.FromSeconds(120), 1, Cancelacion)));
+        var sesion = await IniciarSesionAsync();
+        var siguiente = await SubirCapturaValidaAsync(sesion.Id, agotada.IdAnimal, _reloj.Ahora);
+        using var segunda = await ClienteCapturas.PostAsJsonAsync("/pesajes", new { id_captura = siguiente.Id }, Cancelacion);
+        _reloj.Ahora = _reloj.Ahora.AddSeconds(121);
+
+        var trabajo = await ConColaAsync(c => c.ReclamarAsync(_reloj.Ahora, TimeSpan.FromSeconds(120), 1, Cancelacion));
+
+        Assert.Equal(siguiente.Id, trabajo?.IdCaptura);
+        Assert.Equal(EstadoCaptura.Fallida, (await ConsultarAsync(agotada.Id))!.Estado);
+    }
+
     [Fact]
     public async Task Un_reintento_exitoso_limpia_el_motivo_y_la_cola_funciona_en_segundo_plano()
     {
@@ -226,6 +274,7 @@ public class PesajesApiTests(FabricaApi fabrica) : PruebaDeCapturas(fabrica)
         _estimador.Indisponible = false;
         _reloj.Ahora = _reloj.Ahora.AddSeconds(31);
         FabricaCapturas.Services.GetRequiredService<IOptions<OpcionesInferencia>>().Value.ProcesarEnSegundoPlano = true;
+        FabricaCapturas.Services.GetRequiredService<IAvisoInferencia>().Avisar();
         CapturaRespuesta? final = null;
         using var limite = CancellationTokenSource.CreateLinkedTokenSource(Cancelacion);
         limite.CancelAfter(TimeSpan.FromSeconds(15));
